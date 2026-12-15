@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="TheAbstraction.DAL/TheAbstraction.DAL.csproj" />
+  <Project Path="TheAbstraction.DTO/TheAbstraction.DTO.csproj" />
+  <Project Path="TheAbstraction.BUS/TheAbstraction.BUS.csproj" />
+  <Project Path="TheAbstraction.GUI/TheAbstraction.GUI.csproj" />
+</Solution>
