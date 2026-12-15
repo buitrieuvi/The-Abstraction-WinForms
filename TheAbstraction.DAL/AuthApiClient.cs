@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using TheAbstraction.DTO;
 
@@ -33,6 +34,43 @@ public sealed class AuthApiClient : IDisposable
             return new LoginResult(false, "Máy chủ không trả về JWT hợp lệ.");
 
         return new LoginResult(true, "Đăng nhập thành công.", data.EffectiveToken);
+    }
+
+    public async Task<UserProfile> GetProfileAsync(string userName, string token, CancellationToken cancellationToken = default)
+    {
+        using var lookupRequest = new HttpRequestMessage(HttpMethod.Get,
+            $"api/v1/users?userName={Uri.EscapeDataString(userName)}");
+        lookupRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var lookupResponse = await httpClient.SendAsync(lookupRequest, cancellationToken);
+        lookupResponse.EnsureSuccessStatusCode();
+
+        using var document = JsonDocument.Parse(await lookupResponse.Content.ReadAsStringAsync(cancellationToken));
+        var root = document.RootElement;
+        if (root.ValueKind == JsonValueKind.Array)
+            root = root.EnumerateArray().FirstOrDefault();
+        else if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("data", out var data))
+        {
+            root = data;
+            if (root.ValueKind == JsonValueKind.Array)
+                root = root.EnumerateArray().FirstOrDefault();
+        }
+
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("id", out var idElement))
+            throw new InvalidDataException("Không tìm thấy ID người dùng trong kết quả tra cứu.");
+
+        var userId = idElement.GetString();
+        if (string.IsNullOrWhiteSpace(userId))
+            throw new InvalidDataException("API trả về ID người dùng không hợp lệ.");
+
+        using var profileRequest = new HttpRequestMessage(HttpMethod.Get,
+            $"api/v1/users/{Uri.EscapeDataString(userId)}/profile");
+        profileRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var profileResponse = await httpClient.SendAsync(profileRequest, cancellationToken);
+        profileResponse.EnsureSuccessStatusCode();
+
+        var profileJson = await profileResponse.Content.ReadAsStringAsync(cancellationToken);
+        return JsonSerializer.Deserialize<UserProfile>(profileJson, JsonOptions)
+            ?? throw new InvalidDataException("Không đọc được hồ sơ người dùng.");
     }
 
     private static string? ReadError(string body)

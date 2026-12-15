@@ -1,5 +1,6 @@
 using TheAbstraction.BUS;
 using TheAbstraction.DTO;
+using TheAbstraction.GUI;
 
 namespace TheAbstraction.Views
 {
@@ -16,6 +17,9 @@ namespace TheAbstraction.Views
 
         private async void btnLogin_Click(object sender, EventArgs e)
         {
+            username.Text = "buitrieuvi";
+            password.Text = "000210@Vi";
+
             var userName = username.Text.Trim();
             var passwordText = password.Text;
 
@@ -43,13 +47,19 @@ namespace TheAbstraction.Views
                     return;
                 }
 
-                ShowMessage("Đăng nhập thành công.", isError: false);
-                MessageBox.Show(this, "Đăng nhập thành công!", "The Abstraction",
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                var profile = await authService.GetProfileAsync(userName, result.Token!);
+                var profileForm = new Profile(profile);
+                Hide();
+                profileForm.FormClosed += (_, _) => Close();
+                profileForm.Show();
             }
             catch (HttpRequestException)
             {
-                ShowMessage("Không thể kết nối máy chủ. Hãy kiểm tra API đang chạy và địa chỉ API.", isError: true);
+                ShowMessage("Đăng nhập thành công nhưng không tải được hồ sơ. Hãy kiểm tra API người dùng.", isError: true);
+            }
+            catch (InvalidDataException ex)
+            {
+                ShowMessage(ex.Message, isError: true);
             }
             catch (TaskCanceledException)
             {
